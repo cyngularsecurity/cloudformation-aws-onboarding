@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: >
+  Creates an SQS queue for S3 event notifications,
+  allows the specified S3 bucket to publish events,
+  and grants an existing IAM role permission to consume messages.
+
+Parameters:
+
+  BucketName:
+    Type: String
+    Description: Existing S3 bucket that will send ObjectCreated events
+
+  QueueName:
+    Type: String
+    Default: cyngular-s3-cloudtrail
+    Description: Name of the SQS queue
+
+  ConsumerRoleName:
+    Type: String
+    Description: >
+      Name of the existing IAM role that will consume messages from the queue.
+      Example: CyngularCollectorRole
+
+Resources:
+
+  S3EventQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Ref QueueName
+
+      # Long polling
+      ReceiveMessageWaitTimeSeconds: 20
+
+      # Consumer has 120 seconds to process the message
+      # before it becomes visible again
+      VisibilityTimeout: 120
+
+      # SQS-managed server-side encryption
+      SqsManagedSseEnabled: true
+
+
+  S3EventQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref S3EventQueue
+
+      PolicyDocument:
+        Version: '2012-10-17'
+
+        Statement:
+
+          - Sid: AllowS3ToSendMessages
+
+            Effect: Allow
+
+            Principal:
+              Service: s3.amazonaws.com
+
+            Action:
+              - sqs:SendMessage
+
+            Resource:
+              !GetAtt S3EventQueue.Arn
+
+            Condition:
+
+              ArnEquals:
+                aws:SourceArn:
+                  !Sub arn:${AWS::Partition}:s3:::${BucketName}
+
+              StringEquals:
+                aws:SourceAccount:
+                  !Ref AWS::AccountId
+
+
+  ConsumerRolePolicy:
+    Type: AWS::IAM::RolePolicy
+
+    Properties:
+
+      PolicyName:
+        !Sub ${QueueName}-consumer-policy
+
+      RoleName:
+        !Ref ConsumerRoleName
+
+      PolicyDocument:
+
+        Version: '2012-10-17'
+
+        Statement:
+
+          - Sid: ConsumeSQSQueue
+
+            Effect: Allow
+
+            Action:
+              - sqs:ReceiveMessage
+              # Also authorize the DeleteMessageBatch / ChangeMessageVisibilityBatch
+              # API calls (those are not separate IAM actions).
+              - sqs:DeleteMessage
+              - sqs:ChangeMessageVisibility
+              - sqs:GetQueueAttributes
+              - sqs:GetQueueUrl
+
+            Resource:
+              !GetAtt S3EventQueue.Arn
+
+
+Outputs:
+
+  QueueUrl:
+    Description: SQS Queue URL
+    Value: !Ref S3EventQueue
+
+  QueueArn:
+    Description: SQS Queue ARN
+    Value: !GetAtt S3EventQueue.Arn
+
+  QueueName:
+    Description: SQS Queue Name
+    Value: !GetAtt S3EventQueue.QueueName

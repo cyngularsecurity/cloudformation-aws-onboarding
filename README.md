@@ -40,6 +40,7 @@ Automated deployment of security monitoring infrastructure for AWS accounts usin
 
 - [`bucket_and_trail.yaml`](./CFN/bucket_and_trail.yaml) - Standalone S3 bucket and CloudTrail setup (alternative to Core.yaml for specific use cases)
 - [`s3-events-ingestion.yaml`](./CFN/s3-events-ingestion.yaml) - EventBridge rules and SQS queues for S3 log ingestion across multiple log types (CloudTrail, VPC Flow Logs, DNS, EKS)
+- [`existing-bucket-sqs.yaml`](./CFN/existing-bucket-sqs.yaml) - For a client that already has a CloudTrail bucket: SQS queue (default `cyngular-s3-cloudtrail`) for the bucket's S3 event notifications, permission for the bucket to publish, and consume rights for an existing IAM role. Deploy in the bucket's account and Region, then add an ObjectCreated event notification on the bucket with the queue as destination
 - [`Cleanup.yaml`](./CFN/Cleanup.yaml) - Offboarding cleanup - For Lambda functions (DNS and VPC Flow Logs removal)
 
 #### Resource Explorer (in order)
